@@ -5,8 +5,8 @@ import json
 from google import genai
 from google.genai import types
 
-st.set_page_config(page_title="مساعد الباطنية", page_icon="🩺")
-st.title("🩺 مساعد الباطنية")
+st.set_page_config(page_title="مساعد الباطنية", page_icon="❤️")
+st.title("❤️ مساعد الباطنية")
 
 def secret(name):
     return os.environ.get(name) or st.secrets.get(name)
