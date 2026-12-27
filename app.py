@@ -388,6 +388,28 @@ with st.expander("🛠️ تجهيز الأسئلة (للمشرفة)"):
             st.caption("بعد ما تراجعي وتنزلي الملف، ارفعيه في GitHub جنب app.py عشان يظهر للطلاب.")
 
 quick = None
+SHEET_RULES = """
+الطالب رفع شيت وغالباً ما فاهم الدرس. الشيت هو المصدر الأساسي.
+ابدأ بسطرين: الدرس عن شنو وليه مهم. بعدها اشرح من الأساس بلغة بسيطة، بنفس ترتيب الشيت، وما تفوت أي نقطة.
+اشرح كل مصطلح صعب أول ما يظهر، وأدِّ مثال أو ربط بالفسيولوجي لو بيساعد.
+لو الشيت طويل اشرحه على أجزاء: اشرح الجزء الأول كامل، وفي آخره قل (اكتب: كمّل). ولما يكتب كمّل واصل من المكان الوقفت فيه.
+لما تخلص الشيت كله: ملخص قصير للمهم و3 أسئلة للتأكد من الفهم بدون إجابات.
+أي معلومة من خارج الشيت اكتب قبلها [خارج المصادر]. لو في كلام ما واضح قل ما واضح ولا تخمن."""
+with st.expander("📄 اشرح لي الشيت", expanded=False):
+    sheets = st.file_uploader("ارفع الشيت: PDF أو صور الصفحات (لحدي 8MB)", type=["pdf", "txt", "jpg", "jpeg", "png"],
+                              accept_multiple_files=True, key="sheet_files")
+    if st.button("📖 اشرح لي الشيت من الأول", use_container_width=True):
+        if not sheets:
+            st.warning("ارفع الشيت أول.")
+        elif sum(f.size for f in sheets) > 8_000_000:
+            st.error("الملف كبير. قسّم الشيت لأجزاء أصغر وارفع جزء جزء.")
+        else:
+            kinds_of = {"pdf": "application/pdf", "txt": "text/plain", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
+            st.session_state.sheet = (current["id"], [types.Part.from_bytes(
+                data=f.getvalue(), mime_type=kinds_of[f.name.rsplit(".", 1)[-1].lower()]) for f in sheets])
+            st.session_state.pop("picture", None)
+            quick = "📄 اشرح لي الشيت: " + "، ".join(f.name for f in sheets)
+
 topic = st.text_input("الموضوع", placeholder="مثلًا: Heart failure")
 asks = {
     "📖 اشرح لي": "اشرح لي {} ببساطة جزء جزء.",
@@ -428,6 +450,7 @@ with st.expander("🖼️ افهم الصورة"):
             st.error("الصورة كبيرة. صغرها أو خد ليها screenshot.")
         else:
             kind = "image/png" if picture.name.lower().endswith("png") else "image/webp" if picture.name.lower().endswith("webp") else "image/jpeg"
+            st.session_state.pop("sheet", None)
             st.session_state.picture = (current["id"], types.Part.from_bytes(data=picture.getvalue(), mime_type=kind))
             if explain_pic:
                 quick = "اشرح الصورة المرفقة جزء جزء. لو في جزء ما واضح قل ما واضح ولا تخمن."
@@ -484,6 +507,12 @@ if q:
     config = types.GenerateContentConfig(
         system_instruction=RULES,
         tools=[types.Tool(file_search=types.FileSearch(file_search_store_names=[store]))])
+    sheet_id, sheet_parts = st.session_state.get("sheet", ("", []))
+    has_sheet = sheet_id == current["id"] and not compiling
+    if has_sheet:
+        contents[-1] = types.Content(role="user", parts=sheet_parts + [types.Part(text=q)])
+        config = types.GenerateContentConfig(system_instruction=RULES + SHEET_RULES,
+                                             http_options=types.HttpOptions(timeout=150000))
     answer = None
     error = ""
     message = chat_area.chat_message("assistant")
@@ -523,7 +552,7 @@ if q:
                     text = parts[0].text or ""
             answer = text
             if answer:
-                ref = (compiling and legend) or sources(parts)
+                ref = "📄 المصدر: الشيت الرفعته." if has_sheet else (compiling and legend) or sources(parts)
                 break
             error = "إجابة فارغة"
         except Exception as e:
