@@ -188,7 +188,10 @@ def to_page(text):
     return ('<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             "<style>body{font-family:sans-serif;padding:12px;line-height:1.7}table{border-collapse:collapse;display:block;overflow-x:auto}"
-            "td{border:1px solid #999;padding:6px;min-width:90px;vertical-align:top}</style></head><body>" + "".join(out) + "</body></html>")
+            "td{border:1px solid #999;padding:6px;min-width:90px;vertical-align:top}"
+            "button{font-size:17px;padding:12px;width:100%;border-radius:8px;border:1px solid #999;background:#eef;margin-bottom:10px}"
+            "@media print{button{display:none}table{display:table;width:100%}td{min-width:0;overflow-wrap:anywhere}}</style></head><body>"
+            '<button onclick="window.print()">🖨️ احفظ PDF أو اطبع</button>' + "".join(out) + "</body></html>")
 
 def download(box, i, text, ref):
     title = st.session_state.chat[i - 1][1][:60]
