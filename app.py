@@ -84,9 +84,14 @@ def sources(responses):
         lines.append(f"- {title}: {where}")
     return "\n".join(lines)
 
-if "store" not in st.session_state:
-    found = [s.name for s in client.file_search_stores.list() if s.display_name == "medicine"]
-    st.session_state.store = found[0] if found else client.file_search_stores.create(config={"display_name": "medicine"}).name
+try:
+    if "store" not in st.session_state:
+        found = [s.name for s in client.file_search_stores.list() if s.display_name == "medicine"]
+        st.session_state.store = found[0] if found else client.file_search_stores.create(config={"display_name": "medicine"}).name
+except Exception as e:
+    print("service:", e, flush=True)
+    st.warning("⏸️ التطبيق متوقف مؤقتاً. بنعتذر ليكم، جربوا لاحقاً.")
+    st.stop()
 store = st.session_state.store
 
 # عداد الناس: مخزن منفصل، كل جهاز ملف صغير، ما بيتمسح لما التطبيق ينوم
