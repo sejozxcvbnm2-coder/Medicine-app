@@ -1,4 +1,4 @@
-import html, os, re, tempfile, time, uuid
+import html, os, re, tempfile, threading, time, uuid
 import streamlit as st
 import streamlit.components.v1 as components
 import json
@@ -89,9 +89,34 @@ if "store" not in st.session_state:
     st.session_state.store = found[0] if found else client.file_search_stores.create(config={"display_name": "medicine"}).name
 store = st.session_state.store
 
+# عداد الناس: مخزن منفصل، كل جهاز ملف صغير، ما بيتمسح لما التطبيق ينوم
+@st.cache_resource
+def visits_store():
+    found = [s.name for s in client.file_search_stores.list() if s.display_name == "medicine-visits"]
+    return found[0] if found else client.file_search_stores.create(config={"display_name": "medicine-visits"}).name
+
+def visitors():
+    return {d.display_name for d in client.file_search_stores.documents.list(parent=visits_store())}
+
+def count_visitor(number):
+    try:
+        if number in visitors():
+            return
+        with tempfile.NamedTemporaryFile("w", delete=False, suffix=".txt") as t:
+            t.write("visit " + number)
+        client.file_search_stores.upload_to_file_search_store(
+            file=t.name, file_search_store_name=visits_store(), config={"display_name": number})
+        os.remove(t.name)
+    except Exception as e:
+        print("counter:", e, flush=True)
+
 with st.expander("📚 إدارة الملفات (للمشرفة فقط)"):
     admin = secret("ADMIN_PASSWORD")
     if admin and st.text_input("كلمة سر المشرفة", type="password") == admin:
+        try:
+            st.metric("👥 عدد الناس الدخلوا", len(visitors()))
+        except Exception:
+            st.caption("ما قدرت أجيب العدد هسي.")
         files = st.file_uploader("اختاري الملفات", type=["pdf", "docx", "pptx", "txt"], accept_multiple_files=True)
         if st.button("رفع") and files:
             for f in files:
@@ -601,6 +626,8 @@ if device and "logged" not in st.session_state:
     st.session_state.logged = True
     now = datetime.now(timezone(timedelta(hours=2)))
     print(f"دخول: جهاز {str(device)[:6]} | {now:%Y-%m-%d %H:%M}", flush=True)
+    # في الخلفية عشان ما يبطّئ الطالب
+    threading.Thread(target=count_visitor, args=(str(device)[:6],), daemon=True).start()
 if not st.session_state.loaded and result.saved is not None:
     old = json.loads(result.saved)
     st.session_state.loaded = True
