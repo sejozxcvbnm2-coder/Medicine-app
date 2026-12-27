@@ -2,6 +2,7 @@ import html, os, re, tempfile, time, uuid
 import streamlit as st
 import streamlit.components.v1 as components
 import json
+from datetime import datetime, timedelta, timezone
 from google import genai
 from google.genai import types
 
@@ -16,7 +17,6 @@ if entered != secret("APP_PASSWORD"):
     if entered:
         st.error("كلمة السر غلط. اتأكد من الحروف الكبيرة والصغيرة والأرقام الإنجليزية.")
     st.stop()
-
 client = genai.Client(api_key=secret("GEMINI_API_KEY"), http_options=types.HttpOptions(timeout=60000))
 
 RULES = """أنت مدرس باطنية (Internal Medicine) لطلاب الطب.
@@ -120,6 +120,12 @@ export default function({ data, setStateValue }) {
     let v = "[]";
     try { v = localStorage.getItem("my_chats") || "[]"; } catch (e) {}
     setStateValue("saved", v);
+    let id = "";
+    try {
+      id = localStorage.getItem("device_no") || Math.random().toString(36).slice(2, 8);
+      localStorage.setItem("device_no", id);
+    } catch (e) {}
+    setStateValue("device", id);
   } else {
     try { localStorage.setItem("my_chats", data.chats); } catch (e) {}
   }
@@ -588,7 +594,13 @@ if last:
 payload = None
 if st.session_state.loaded:
     payload = json.dumps([c for c in st.session_state.chats if c["chat"]], ensure_ascii=False)
-result = history_box(key="history", data={"chats": payload}, on_saved_change=lambda: None)
+result = history_box(key="history", data={"chats": payload}, on_saved_change=lambda: None, on_device_change=lambda: None)
+# عدد الأجهزة بدون أسماء: يظهر في Logs
+device = getattr(result, "device", None)
+if device and "logged" not in st.session_state:
+    st.session_state.logged = True
+    now = datetime.now(timezone(timedelta(hours=2)))
+    print(f"دخول: جهاز {str(device)[:6]} | {now:%Y-%m-%d %H:%M}", flush=True)
 if not st.session_state.loaded and result.saved is not None:
     old = json.loads(result.saved)
     st.session_state.loaded = True
